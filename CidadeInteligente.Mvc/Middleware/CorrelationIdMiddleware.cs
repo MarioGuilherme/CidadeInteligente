@@ -1,6 +1,4 @@
-﻿using Serilog.Context;
-
-namespace CidadeInteligente.Mvc.Middleware;
+﻿namespace CidadeInteligente.Mvc.Middleware;
 
 public partial class CorrelationIdMiddleware(RequestDelegate next, ILogger<CorrelationIdMiddleware> logger)
 {
@@ -12,7 +10,7 @@ public partial class CorrelationIdMiddleware(RequestDelegate next, ILogger<Corre
 
         context.Response.Headers["X-Correlation-ID"] = correlationId;
 
-        using (LogContext.PushProperty("CorrelationId", correlationId))
+        using (logger.BeginScope("{CorrelationId}", correlationId))
         {
             LogStartOfRequest(correlationId);
             await _next(context);

@@ -10,11 +10,20 @@ using System.Security.Claims;
 
 namespace CidadeInteligente.Application.Queries.AuthenticateUser;
 
-public class AuthenticateUserQueryHandler(INotificationContext notification, IUnitOfWork unitOfWork, IPasswordHasher passwordHasher) : IRequestHandler<AuthenticateUserQuery, AuthenticateUserQueryResult?>
+public class AuthenticateUserQueryHandler : IRequestHandler<AuthenticateUserQuery, AuthenticateUserQueryResult?>
 {
-    private readonly INotificationContext _notification = notification;
-    private readonly IUnitOfWork _unitOfWork = unitOfWork;
-    private readonly IPasswordHasher _passwordHasher = passwordHasher;
+    private readonly INotificationContext _notification;
+    private readonly IUnitOfWork _unitOfWork;
+    private readonly IPasswordHasher _passwordHasher;
+    private static string? _dummyHash;
+
+    public AuthenticateUserQueryHandler(INotificationContext notification, IUnitOfWork unitOfWork, IPasswordHasher passwordHasher)
+    {
+        _notification = notification;
+        _unitOfWork = unitOfWork;
+        _passwordHasher = passwordHasher;
+        _dummyHash ??= _passwordHasher.Hash(Guid.NewGuid().ToString("N"));
+    }
 
     public async Task<AuthenticateUserQueryResult?> Handle(AuthenticateUserQuery request, CancellationToken cancellationToken)
     {
@@ -22,14 +31,15 @@ public class AuthenticateUserQueryHandler(INotificationContext notification, IUn
             .WithProjection<UserReadModel>(u => new(u.UserId, u.Password, u.Role)!);
 
         UserReadModel? possibleUser = await _unitOfWork.Users.GetBySpecAsync(getUserByEmailSpec, cancellationToken);
-        if (possibleUser is null || !_passwordHasher.Verify(request.Password, possibleUser.Password))
+
+        if (possibleUser is null | !_passwordHasher.Verify(request.Password, possibleUser?.Password ?? _dummyHash!))
         {
             _notification.AddNotification(NotificationType.InvalidLoginCredentials);
             return null;
         }
 
         IEnumerable<Claim> claims = [
-            new(nameof(possibleUser.UserId), possibleUser.UserId.ToString()),
+            new(nameof(possibleUser.UserId), possibleUser!.UserId.ToString()),
             new(ClaimTypes.Role, possibleUser.Role.ToString())];
 
         return new(claims);

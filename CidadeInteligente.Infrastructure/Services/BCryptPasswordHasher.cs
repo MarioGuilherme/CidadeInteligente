@@ -5,7 +5,9 @@ namespace CidadeInteligente.Infrastructure.Services;
 
 public class BCryptPasswordHasher : IPasswordHasher
 {
-    public string Hash(string password) => HashPassword(password);
+    private const int WorkFactor = 12;
 
-    public bool Verify(string password, string passwordHash) => BCrypt.Net.BCrypt.Verify(password, passwordHash);
+    public string Hash(string password) => HashPassword(password, workFactor: WorkFactor);
+
+    public bool Verify(string password, string hash) => BCrypt.Net.BCrypt.Verify(password, hash);
 }
